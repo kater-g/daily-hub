@@ -1,0 +1,9 @@
+{
+  "name": "daily-hub",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev"
+  }
+}
