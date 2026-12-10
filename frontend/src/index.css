@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 @import "./styles/theme.css";
 
+/* Тёмные классы библиотеки не должны реагировать на системную тему. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;

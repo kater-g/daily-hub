@@ -1,3 +1,4 @@
+import { ProfileTile } from "@/components/profile/profile-tile";
 import {
   CalendarDays,
   CheckCheck,
@@ -73,40 +74,43 @@ export function DashBoardPage() {
             description,
             emptyTitle,
             actionLabel,
-          }) => (
-            <Card
-              key={area}
-              role="region"
-              aria-labelledby={`${area}-title`}
-              className={`dashboard-tile dashboard-tile--${area}`}
-            >
-              <CardHeader className="flex flex-row items-center gap-3">
-                <Icon
-                  className="size-4 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <Title id={`${area}-title`}>{title}</Title>
-              </CardHeader>
-              <CardContent className="flex flex-1 items-center">
-                {emptyTitle && actionLabel ? (
-                  <EmptyState
-                    icon={Icon}
-                    title={emptyTitle}
-                    description={description}
-                    action={
-                      <Button type="button" variant="secondary" disabled>
-                        {actionLabel}
-                      </Button>
-                    }
+          }) =>
+            area === "profile" ? (
+              <ProfileTile key={area} />
+            ) : (
+              <Card
+                key={area}
+                role="region"
+                aria-labelledby={`${area}-title`}
+                className={`dashboard-tile dashboard-tile--${area}`}
+              >
+                <CardHeader className="flex flex-row items-center gap-3">
+                  <Icon
+                    className="size-4 shrink-0 text-primary"
+                    aria-hidden="true"
                   />
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {description}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ),
+                  <Title id={`${area}-title`}>{title}</Title>
+                </CardHeader>
+                <CardContent className="flex flex-1 items-center">
+                  {emptyTitle && actionLabel ? (
+                    <EmptyState
+                      icon={Icon}
+                      title={emptyTitle}
+                      description={description}
+                      action={
+                        <Button type="button" variant="secondary" disabled>
+                          {actionLabel}
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {description}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            ),
         )}
       </DashBoardGrid>
     </main>
