@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { UserRound } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Tile } from "@/components/shared/tile";
 import { Title } from "@/components/shared/title";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -75,66 +75,55 @@ export function ProfileTile() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Card
-        role="region"
-        aria-labelledby="profile-title"
-        className="dashboard-tile dashboard-tile--profile"
+      <Tile
+        area="profile"
+        title="Профиль"
+        icon={UserRound}
+        contentClassName="flex flex-col justify-center gap-4"
       >
-        <CardHeader className="flex flex-row items-center gap-3">
-          <UserRound
-            className="size-4 shrink-0 text-primary"
-            aria-hidden="true"
+        {profile ? (
+          <>
+            <Title as="h3" className="text-xl wrap-anywhere">
+              {profile.name}
+            </Title>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Дата рождения</dt>
+              <dd>{profile.birthDate.split("-").reverse().join(".")}</dd>
+              <dt className="text-muted-foreground">Возраст</dt>
+              <dd>{age ?? "—"}</dd>
+              <dt className="text-muted-foreground">Знак зодиака</dt>
+              <dd>{zodiac?.label ?? "—"}</dd>
+            </dl>
+            <div className="flex flex-wrap gap-2">
+              {INTERESTS.filter((interest) =>
+                profile.interests.includes(interest.id),
+              ).map((interest) => (
+                <Badge key={interest.id} variant="secondary">
+                  {interest.label}
+                </Badge>
+              ))}
+              {profile.interests.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Интересы пока не выбраны.
+                </p>
+              )}
+            </div>
+            <div>{action}</div>
+          </>
+        ) : (
+          <EmptyState
+            icon={UserRound}
+            title="Давайте познакомимся"
+            description="Ваши данные и интересы."
+            action={action}
           />
-          <Title id="profile-title">Профиль</Title>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-1 flex-col justify-center gap-4">
-          {profile ? (
-            <>
-              <Title as="h3" className="text-xl wrap-anywhere">
-                {profile.name}
-              </Title>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-                <dt className="text-muted-foreground">Дата рождения</dt>
-                <dd>{profile.birthDate.split("-").reverse().join(".")}</dd>
-                <dt className="text-muted-foreground">Возраст</dt>
-                <dd>{age ?? "—"}</dd>
-                <dt className="text-muted-foreground">Знак зодиака</dt>
-                <dd>{zodiac?.label ?? "—"}</dd>
-              </dl>
-              <div className="flex flex-wrap gap-2">
-                {INTERESTS.filter((interest) =>
-                  profile.interests.includes(interest.id),
-                ).map((interest) => (
-                  <Badge key={interest.id} variant="secondary">
-                    {interest.label}
-                  </Badge>
-                ))}
-                {profile.interests.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    Интересы пока не выбраны.
-                  </p>
-                )}
-              </div>
-              <div>{action}</div>
-            </>
-          ) : (
-            <EmptyState
-              icon={UserRound}
-              title="Давайте познакомимся"
-              description="Ваши данные и интересы."
-              action={action}
-            />
-          )}
-          {(storageError || draftReadError) && (
-            <p
-              role="alert"
-              className="text-sm leading-relaxed text-destructive"
-            >
-              {storageError || draftReadError}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        )}
+        {(storageError || draftReadError) && (
+          <p role="alert" className="text-sm leading-relaxed text-destructive">
+            {storageError || draftReadError}
+          </p>
+        )}
+      </Tile>
       <DialogContent
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card sm:max-w-xl"

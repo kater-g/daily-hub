@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Title } from "./title";
 
 type TileProps = {
@@ -15,9 +16,16 @@ type TileProps = {
   title: string;
   icon: LucideIcon;
   children: ReactNode;
+  contentClassName?: string;
 };
 
-export function Tile({ area, title, icon: Icon, children }: TileProps) {
+export function Tile({
+  area,
+  title,
+  icon: Icon,
+  children,
+  contentClassName,
+}: TileProps) {
   const titleId = useId();
   return (
     <Card
@@ -29,7 +37,9 @@ export function Tile({ area, title, icon: Icon, children }: TileProps) {
         <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <Title id={titleId}>{title}</Title>
       </CardHeader>
-      <CardContent className="min-w-0 flex-1">{children}</CardContent>
+      <CardContent className={cn("min-w-0 flex-1", contentClassName)}>
+        {children}
+      </CardContent>
     </Card>
   );
 }
