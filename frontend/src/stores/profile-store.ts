@@ -1,26 +1,15 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PersistStorage } from "zustand/middleware";
-import { validateBirthDate } from "@/lib/date";
+import { normalizeInterests, validateProfile } from "@/lib/profile-validation";
+import type { Profile, ProfileErrors } from "@/lib/profile-validation";
+export type { Profile, ProfileErrors } from "@/lib/profile-validation";
 import { isInterestId } from "@/lib/interests";
 import type { InterestId } from "@/lib/interests";
 import { useStorageStatusStore } from "./storage-status-store";
 
-export type Profile = {
-  name: string;
-  birthDate: string;
-  interests: InterestId[];
-};
-
-export type ProfileErrors = Partial<
-  Record<"name" | "birthDate" | "interests" | "profile" | "storage", string>
->;
 export type ProfileSaveResult =
   | { success: true }
-  | { success: false; errors: ProfileErrors };
-
-type ProfileValidation =
-  | { success: true; profile: Profile }
   | { success: false; errors: ProfileErrors };
 
 type ProfileStore = {
@@ -36,45 +25,6 @@ const STORAGE_VERSION = 1;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function normalizeInterests(value: unknown): InterestId[] | null {
-  if (!Array.isArray(value)) return null;
-  const interests: unknown[] = [...value];
-  if (!interests.every(isInterestId)) return null;
-  return [...new Set(interests)];
-}
-
-function validateProfile(input: unknown): ProfileValidation {
-  if (!isRecord(input)) {
-    return { success: false, errors: { profile: "Проверьте данные профиля." } };
-  }
-  const errors: ProfileErrors = {};
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (!name) errors.name = "Укажите имя.";
-  const birthDate = input.birthDate;
-  const birthDateValidation = validateBirthDate(birthDate);
-  if (birthDateValidation.valid === false)
-    errors.birthDate = birthDateValidation.message;
-  const interests = normalizeInterests(input.interests);
-  if (interests === null)
-    errors.interests = "Выберите интересы из доступного списка.";
-  if (
-    !name ||
-    typeof birthDate !== "string" ||
-    birthDateValidation.valid === false ||
-    interests === null
-  ) {
-    return { success: false, errors };
-  }
-  return {
-    success: true,
-    profile: {
-      name,
-      birthDate,
-      interests,
-    },
-  };
 }
 
 function reportStorageError(message: string | null): void {
@@ -129,7 +79,10 @@ const profileStorage: PersistStorage<PersistedProfile> = {
       const interestsRecovered =
         !Array.isArray(storedInterests) ||
         storedInterests.some((interest) => !isInterestId(interest));
-      const result = validateProfile({ ...storedProfile, interests });
+      const result = validateProfile(
+        { ...storedProfile, interests },
+        { allowEmptyInterests: true },
+      );
       if (result.success === false) throw new Error("Invalid saved profile");
       reportStorageError(
         interestsRecovered
