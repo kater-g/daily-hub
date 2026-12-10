@@ -17,6 +17,8 @@ type TileProps = {
   icon: LucideIcon;
   children: ReactNode;
   contentClassName?: string;
+  id?: string;
+  tabIndex?: number;
 };
 
 export function Tile({
@@ -25,10 +27,14 @@ export function Tile({
   icon: Icon,
   children,
   contentClassName,
+  id,
+  tabIndex,
 }: TileProps) {
   const titleId = useId();
   return (
     <Card
+      id={id}
+      tabIndex={tabIndex}
       role="region"
       aria-labelledby={titleId}
       className={`dashboard-tile dashboard-tile--${area}`}

@@ -1,4 +1,4 @@
-import { getTodayDate, parseCalendarDate, validateBirthDate } from "./date";
+import { parseCalendarDate } from "./date";
 
 // Границы общепринятого тропического зодиака: включительно до указанного дня.
 export const ZODIAC_SIGNS = [
@@ -18,13 +18,10 @@ export const ZODIAC_SIGNS = [
 
 export type ZodiacSignId = (typeof ZODIAC_SIGNS)[number]["id"];
 
-/** Возвращает id для API гороскопа и русскую подпись для профиля. */
-export function getZodiacSign(
-  birthDate: string,
-  today: string = getTodayDate(),
-) {
-  if (!validateBirthDate(birthDate, today).valid) return null;
-  const birth = parseCalendarDate(birthDate)!;
+/** Знак по существующей календарной дате; возраст проверяется при валидации профиля. */
+export function getZodiacSign(birthDate: string) {
+  const birth = parseCalendarDate(birthDate);
+  if (!birth) return null;
   const monthDay = birth.month * 100 + birth.day;
   const sign =
     ZODIAC_SIGNS.find(({ through }) => monthDay <= through) ?? ZODIAC_SIGNS[0];

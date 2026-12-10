@@ -76,6 +76,8 @@ export function ProfileTile() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Tile
+        id="profile"
+        tabIndex={-1}
         area="profile"
         title="Профиль"
         icon={UserRound}
