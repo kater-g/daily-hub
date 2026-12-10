@@ -1,3 +1,4 @@
+import { CalendarTile } from "@/components/calendar/calendar-tile";
 import { ProfileTile } from "@/components/profile/profile-tile";
 import {
   CalendarDays,
@@ -77,6 +78,8 @@ export function DashBoardPage() {
           }) =>
             area === "profile" ? (
               <ProfileTile key={area} />
+            ) : area === "calendar" ? (
+              <CalendarTile key={area} />
             ) : (
               <Card
                 key={area}

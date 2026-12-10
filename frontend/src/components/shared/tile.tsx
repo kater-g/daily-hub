@@ -1,0 +1,35 @@
+import { useId } from "react";
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Title } from "./title";
+
+type TileProps = {
+  area:
+    | "profile"
+    | "habits"
+    | "calendar"
+    | "horoscope"
+    | "news"
+    | "entertainment";
+  title: string;
+  icon: LucideIcon;
+  children: ReactNode;
+};
+
+export function Tile({ area, title, icon: Icon, children }: TileProps) {
+  const titleId = useId();
+  return (
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className={`dashboard-tile dashboard-tile--${area}`}
+    >
+      <CardHeader className="flex flex-row items-center gap-3">
+        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Title id={titleId}>{title}</Title>
+      </CardHeader>
+      <CardContent className="min-w-0 flex-1">{children}</CardContent>
+    </Card>
+  );
+}

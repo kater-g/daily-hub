@@ -4,8 +4,17 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const MIN_CALENDAR_YEAR = 1900;
 export const MAX_CALENDAR_YEAR = 2100;
 
-/** Длина месяца для уже проверенных года и месяца (месяц — от 1 до 12). */
-function getDaysInMonth(year: number, month: number): number {
+/** Длина месяца (1–12); недопустимые год или месяц дают null. */
+export function getDaysInMonth(year: number, month: number): number | null {
+  if (
+    !Number.isInteger(year) ||
+    year < MIN_CALENDAR_YEAR ||
+    year > MAX_CALENDAR_YEAR ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12
+  )
+    return null;
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
@@ -13,15 +22,8 @@ function getDaysInMonth(year: number, month: number): number {
 export function parseCalendarDate(value: string): CalendarDate | null {
   if (value.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [year, month, day] = value.split("-").map(Number);
-  if (
-    year < MIN_CALENDAR_YEAR ||
-    year > MAX_CALENDAR_YEAR ||
-    month < 1 ||
-    month > 12 ||
-    day < 1
-  )
-    return null;
-  if (day > getDaysInMonth(year, month)) return null;
+  const daysInMonth = getDaysInMonth(year, month);
+  if (daysInMonth === null || day < 1 || day > daysInMonth) return null;
   return { year, month, day };
 }
 
@@ -62,6 +64,7 @@ export function shiftCalendarMonth(
   const year = Math.floor(monthIndex / 12);
   const month = (monthIndex % 12) + 1;
   const lastDay = getDaysInMonth(year, month);
+  if (lastDay === null) return null;
   const day = Math.min(date.day, lastDay);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
