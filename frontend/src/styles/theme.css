@@ -1,0 +1,78 @@
+:root {
+  --background: 40 35% 96%;             /* Тёплый фон страницы */
+  --foreground: 30 18% 18%;             /* Основной текст */
+  --card: 40 35% 99%;                   /* Поверхность карточек */
+  --card-foreground: 30 18% 18%;        /* Текст карточек */
+  --popover: 40 35% 99%;                /* Выпадающие панели */
+  --popover-foreground: 30 18% 18%;     /* Текст панелей */
+  --primary: 85 20% 32%;                /* Основные кнопки, активные состояния */
+  --primary-foreground: 40 35% 99%;     /* Текст основных кнопок */
+  --secondary: 38 22% 91%;              /* Второстепенные поверхности */
+  --secondary-foreground: 30 18% 18%;   /* Текст второстепенных элементов */
+  --muted: 38 20% 91%;                  /* Приглушённые блоки */
+  --muted-foreground: 30 10% 40%;       /* Подписи и вспомогательный текст */
+  --accent: 85 20% 90%;                 /* Мягкое выделение и hover */
+  --accent-foreground: 85 22% 24%;      /* Текст выделенных элементов */
+  --destructive: 7 32% 42%;             /* Ошибки и удаление */
+  --destructive-foreground: 40 35% 99%; /* Текст деструктивных кнопок */
+  --border: 38 16% 82%;                 /* Разделители и границы карточек */
+  --input: 38 12% 54%;                  /* Границы полей ввода */
+  --ring: 85 20% 32%;                   /* Клавиатурный фокус */
+  --radius: 0.875rem;                   /* Базовое скругление */
+  --chart-1: 85 20% 32%;                /* Основная серия графика */
+  --chart-2: 85 20% 40%;                /* Вторая серия */
+  --chart-3: 85 18% 48%;                /* Третья серия */
+  --chart-4: 85 16% 56%;                /* Четвёртая серия */
+  --chart-5: 85 14% 64%;                /* Пятая серия */
+  --sidebar: 38 24% 94%;                /* Поверхность боковой панели */
+  --sidebar-foreground: 30 18% 18%;     /* Текст панели */
+  --sidebar-primary: 85 20% 32%;        /* Основное действие панели */
+  --sidebar-primary-foreground: 40 35% 99%; /* Текст основного действия */
+  --sidebar-accent: 85 20% 90%;         /* Выбранный пункт панели */
+  --sidebar-accent-foreground: 85 22% 24%; /* Текст выбранного пункта */
+  --sidebar-border: 38 16% 82%;         /* Разделители панели */
+  --sidebar-ring: 85 20% 32%;           /* Фокус в панели */
+}
+
+/* Tailwind v4: HSL-триплеты преобразуются в полноценные CSS-цвета. */
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
