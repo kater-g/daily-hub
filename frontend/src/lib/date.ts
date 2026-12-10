@@ -44,6 +44,25 @@ export function getTodayDate(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Сдвиг на целое число календарных дней, без локальных часовых смещений. */
+export function shiftCalendarDay(value: string, offset: number): string | null {
+  const date = parseCalendarDate(value);
+  if (!date || !Number.isSafeInteger(offset)) return null;
+  const shifted = new Date(
+    Date.UTC(date.year, date.month - 1, date.day + offset),
+  );
+  const year = shifted.getUTCFullYear();
+  if (
+    !Number.isFinite(shifted.getTime()) ||
+    year < MIN_CALENDAR_YEAR ||
+    year > MAX_CALENDAR_YEAR
+  )
+    return null;
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 /** Сдвиг месяца с сохранением числа или ограничением последним днём месяца.
  * Некорректная дата, нецелый сдвиг или выход за диапазон календаря дают null.
  */

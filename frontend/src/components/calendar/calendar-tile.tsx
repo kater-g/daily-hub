@@ -20,12 +20,12 @@ const monthFormatter = new Intl.DateTimeFormat("ru-RU", {
 export function CalendarTile() {
   const selectedDate = useCalendarStore((state) => state.selectedDate);
   const setSelectedDate = useCalendarStore((state) => state.setSelectedDate);
-  const selectToday = useCalendarStore((state) => state.selectToday);
-  const today = useTodayDate();
+  const { today, refreshToday } = useTodayDate();
   // Просмотр месяца независим от общего выбранного дня.
   const [visibleMonth, setVisibleMonth] = useState(
     () => getFirstDayOfMonth(selectedDate) ?? `${today.slice(0, 7)}-01`,
   );
+  const [focusedDate, setFocusedDate] = useState(selectedDate);
   const date = parseCalendarDate(visibleMonth);
   if (!date) return null;
   const monthStart = new Date(Date.UTC(date.year, date.month - 1, 1));
@@ -34,11 +34,34 @@ export function CalendarTile() {
   const nextMonth = shiftCalendarMonth(visibleMonth, 1);
 
   function handleToday() {
-    selectToday();
-    // Берём результат действия стора, чтобы не зависеть от устаревшего рендера в полночь.
-    const currentDate = useCalendarStore.getState().selectedDate;
+    const currentDate = refreshToday();
+    setSelectedDate(currentDate);
+    setFocusedDate(currentDate);
     const currentMonth = getFirstDayOfMonth(currentDate);
     if (currentMonth) setVisibleMonth(currentMonth);
+  }
+
+  function changeMonth(month: string) {
+    setVisibleMonth(month);
+    const prefix = month.slice(0, 7);
+    setFocusedDate(
+      selectedDate.slice(0, 7) === prefix
+        ? selectedDate
+        : today.slice(0, 7) === prefix
+          ? today
+          : month,
+    );
+  }
+
+  function navigateToDate(target: string) {
+    const month = getFirstDayOfMonth(target);
+    if (!month) return;
+    setVisibleMonth(month);
+    setFocusedDate(target);
+  }
+
+  function selectDate(target: string) {
+    if (setSelectedDate(target)) setFocusedDate(target);
   }
 
   return (
@@ -49,10 +72,10 @@ export function CalendarTile() {
           canGoPrevious={previousMonth !== null}
           canGoNext={nextMonth !== null}
           onPrevious={() => {
-            if (previousMonth) setVisibleMonth(previousMonth);
+            if (previousMonth) changeMonth(previousMonth);
           }}
           onNext={() => {
-            if (nextMonth) setVisibleMonth(nextMonth);
+            if (nextMonth) changeMonth(nextMonth);
           }}
           onToday={handleToday}
         />
@@ -61,7 +84,10 @@ export function CalendarTile() {
           monthLabel={monthLabel}
           today={today}
           selectedDate={selectedDate}
-          onSelect={setSelectedDate}
+          focusedDate={focusedDate}
+          onFocusDate={setFocusedDate}
+          onNavigate={navigateToDate}
+          onSelect={selectDate}
         />
         <p
           aria-live="polite"

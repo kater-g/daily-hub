@@ -1,7 +1,10 @@
+import { useLayoutEffect, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import {
   getDaysInMonth,
   getFirstWeekdayOfMonth,
   parseCalendarDate,
+  shiftCalendarDay,
 } from "@/lib/date";
 import { CalendarDay } from "./calendar-day";
 
@@ -20,6 +23,9 @@ type CalendarGridProps = {
   monthLabel: string;
   today: string;
   selectedDate: string;
+  focusedDate: string;
+  onFocusDate: (date: string) => void;
+  onNavigate: (date: string) => void;
   onSelect: (date: string) => void;
 };
 
@@ -28,8 +34,51 @@ export function CalendarGrid({
   monthLabel,
   today,
   selectedDate,
+  focusedDate,
+  onFocusDate,
+  onNavigate,
   onSelect,
 }: CalendarGridProps) {
+  const focusedButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!pendingFocus.current) return;
+    pendingFocus.current = false;
+    focusedButton.current?.focus();
+  }, [focusedDate, month]);
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentDate: string,
+  ) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    let offset: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        offset = -1;
+        break;
+      case "ArrowRight":
+        offset = 1;
+        break;
+      case "ArrowUp":
+        offset = -7;
+        break;
+      case "ArrowDown":
+        offset = 7;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const target = shiftCalendarDay(currentDate, offset);
+    if (!target) return;
+    // Фокус переносим после рендера: целевая кнопка может быть в другом месяце.
+    pendingFocus.current = true;
+    onNavigate(target);
+  }
+
   const date = parseCalendarDate(month);
   const firstWeekday = getFirstWeekdayOfMonth(month);
   if (!date || firstWeekday === null) return null;
@@ -74,6 +123,10 @@ export function CalendarGrid({
                     date={day}
                     isToday={day === today}
                     isSelected={day === selectedDate}
+                    tabIndex={day === focusedDate ? 0 : -1}
+                    buttonRef={day === focusedDate ? focusedButton : undefined}
+                    onFocus={() => onFocusDate(day)}
+                    onKeyDown={(event) => handleKeyDown(event, day)}
                     onSelect={onSelect}
                   />
                 )}
