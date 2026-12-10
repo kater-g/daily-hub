@@ -79,7 +79,7 @@ export function ProfileTile() {
         area="profile"
         title="Профиль"
         icon={UserRound}
-        contentClassName="flex flex-col justify-center gap-4"
+        contentClassName="flex flex-col justify-evenly"
       >
         {profile ? (
           <>
