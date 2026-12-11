@@ -1,3 +1,4 @@
+import { HabitsTile } from "@/components/habits/habits-tile";
 import { HoroscopeTile } from "@/components/horoscope/horoscope-tile";
 import { CalendarTile } from "@/components/calendar/calendar-tile";
 import { ProfileTile } from "@/components/profile/profile-tile";
@@ -79,6 +80,8 @@ export function DashBoardPage() {
           }) =>
             area === "profile" ? (
               <ProfileTile key={area} />
+            ) : area === "habits" ? (
+              <HabitsTile key={area} />
             ) : area === "calendar" ? (
               <CalendarTile key={area} />
             ) : area === "horoscope" ? (
