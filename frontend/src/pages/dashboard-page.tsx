@@ -1,3 +1,4 @@
+import { EntertainmentTile } from "@/components/entertainment/entertainment-tile";
 import { HabitsTile } from "@/components/habits/habits-tile";
 import { HoroscopeTile } from "@/components/horoscope/horoscope-tile";
 import { CalendarTile } from "@/components/calendar/calendar-tile";
@@ -86,6 +87,8 @@ export function DashBoardPage() {
               <CalendarTile key={area} />
             ) : area === "horoscope" ? (
               <HoroscopeTile key={area} />
+            ) : area === "entertainment" ? (
+              <EntertainmentTile key={area} />
             ) : (
               <Card
                 key={area}
