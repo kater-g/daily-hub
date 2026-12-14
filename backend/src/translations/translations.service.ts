@@ -50,50 +50,76 @@ type TranslationResult = {
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 1000;
+const MAX_ACTIVE_TRANSLATIONS = 2;
+// Интервал повторной проверки приложения, а не срок восстановления квоты поставщика.
+const UNKNOWN_LIMIT_RECHECK_MS = 60_000;
+type ProviderPause = { until: number; retryAfterKnown: boolean; quotaExceeded: boolean };
+
 @Injectable()
 export class TranslationsService {
-  private readonly cache = new Map<
-    string,
-    { result: TranslationResult; expiresAt: number }
-  >();
+  private readonly cache = new Map<string, { result: TranslationResult; expiresAt: number }>();
   private readonly inFlight = new Map<string, Promise<TranslationResult>>();
+  private activeTranslations = 0;
+  private providerPause: ProviderPause | null = null;
+
+  private pauseError(pause: ProviderPause): ApiError {
+    return new ApiError(
+      503,
+      pause.quotaExceeded ? "TRANSLATION_QUOTA_EXCEEDED" : "TRANSLATION_UNAVAILABLE",
+      pause.quotaExceeded ? "Квота сервиса перевода исчерпана." : "Источник переводов временно ограничил запросы.",
+      { retryAfterSeconds: pause.retryAfterKnown ? Math.max(1, Math.ceil((pause.until - Date.now()) / 1000)) : null },
+    );
+  }
+
+  private ensureProviderAvailable(): void {
+    if (this.providerPause && this.providerPause.until > Date.now())
+      throw this.pauseError(this.providerPause);
+    this.providerPause = null;
+  }
+
+  private rememberProviderPause(retryAfterSeconds: number | null, quotaExceeded: boolean): ProviderPause {
+    const now = Date.now();
+    const seconds = retryAfterSeconds !== null && Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds > 0 && Number.isSafeInteger(now + retryAfterSeconds * 1000)
+      ? retryAfterSeconds : null;
+    const candidate: ProviderPause = {
+      until: now + (seconds === null ? UNKNOWN_LIMIT_RECHECK_MS : seconds * 1000),
+      retryAfterKnown: seconds !== null,
+      quotaExceeded,
+    };
+    const current = this.providerPause && this.providerPause.until > now ? this.providerPause : null;
+    const longest = current && current.until >= candidate.until ? current : candidate;
+    const pause = { ...longest, quotaExceeded: quotaExceeded || (current?.quotaExceeded ?? false) };
+    this.providerPause = pause;
+    return pause;
+  }
+
   async translate(input: unknown): Promise<TranslationResult> {
     const body = fields(input);
     only(body, ["text", "sourceLanguage", "targetLanguage"]);
     if (typeof body.text !== "string") invalid("text", "Ожидается текст.");
     if (Buffer.byteLength(body.text, "utf8") > 5000)
-      throw new ApiError(
-        413,
-        "PAYLOAD_TOO_LARGE",
-        "Текст должен занимать не более 5000 байт UTF-8.",
-      );
+      throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Текст должен занимать не более 5000 байт UTF-8.");
     const originalText = body.text.trim();
     if (!originalText) invalid("text", "Введите непустой текст.", "EMPTY_TEXT");
-    if (body.sourceLanguage !== "en")
-      invalid("sourceLanguage", "Поддерживается только en.");
-    if (body.targetLanguage !== "ru")
-      invalid("targetLanguage", "Поддерживается только ru.");
+    if (body.sourceLanguage !== "en") invalid("sourceLanguage", "Поддерживается только en.");
+    if (body.targetLanguage !== "ru") invalid("targetLanguage", "Поддерживается только ru.");
     const key = createHash("sha256")
-      .update(
-        JSON.stringify([
-          body.sourceLanguage,
-          body.targetLanguage,
-          originalText,
-        ]),
-      )
+      .update(JSON.stringify([body.sourceLanguage, body.targetLanguage, originalText]))
       .digest("hex");
     const cached = this.cache.get(key);
+    // Готовые переводы доступны и при ограничении квоты или занятости поставщика.
     if (cached && cached.expiresAt > Date.now()) {
       this.cache.delete(key);
       this.cache.set(key, cached);
-      return {
-        data: cached.result.data,
-        meta: { ...cached.result.meta, cache: "hit" },
-      };
+      return { data: cached.result.data, meta: { ...cached.result.meta, cache: "hit" } };
     }
     this.cache.delete(key);
     const pending = this.inFlight.get(key);
     if (pending) return pending;
+    this.ensureProviderAvailable();
+    if (this.activeTranslations >= MAX_ACTIVE_TRANSLATIONS)
+      throw new ApiError(503, "TRANSLATION_UNAVAILABLE", "Сервис перевода занят. Повторите запрос позже.");
+    this.activeTranslations++;
     const request = this.requestTranslation(originalText)
       .then((result) => {
         const now = Date.now();
@@ -108,7 +134,10 @@ export class TranslationsService {
         }
         return result;
       })
-      .finally(() => this.inFlight.delete(key));
+      .finally(() => {
+        this.inFlight.delete(key);
+        this.activeTranslations--;
+      });
     this.inFlight.set(key, request);
     return request;
   }
@@ -124,6 +153,7 @@ export class TranslationsService {
           translated.push(chunk);
           continue;
         }
+        this.ensureProviderAvailable();
         const url = new URL(env.mymemoryApiUrl);
         url.searchParams.set("q", chunk.trim());
         url.searchParams.set("langpair", "en|ru");
@@ -134,11 +164,7 @@ export class TranslationsService {
           response.quotaFinished === true ||
           Number(response.responseStatus) === 429
         ) {
-          throw new ApiError(
-            503,
-            "TRANSLATION_QUOTA_EXCEEDED",
-            "Квота сервиса перевода исчерпана.",
-          );
+          throw this.pauseError(this.rememberProviderPause(null, true));
         }
         const translatedText = text(
           object(response.responseData)?.translatedText,
@@ -158,6 +184,8 @@ export class TranslationsService {
       }
     } catch (error) {
       if (!(error instanceof SourceError)) throw error;
+      if (error.code === "UPSTREAM_RATE_LIMITED" || error.retryAfterSeconds !== null)
+        throw this.pauseError(this.rememberProviderPause(error.retryAfterSeconds, false));
       const status =
         error.code === "UPSTREAM_TIMEOUT"
           ? 504
