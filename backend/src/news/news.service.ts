@@ -23,6 +23,53 @@ type Article = {
   imageUrl: string | null;
 };
 
+type Snapshot = {
+  articles: Article[];
+  fetchedAt: string;
+};
+
+type CategoryIssue = {
+  code: string;
+  message: string;
+  retryable: true;
+  retryAfterSeconds: number | null;
+};
+
+type CategoryOutcome = {
+  category: string;
+  attemptedAt: string;
+} & (
+  | { status: "fresh"; snapshot: Snapshot; issue: null }
+  | { status: "stale"; snapshot: Snapshot; issue: CategoryIssue }
+  | { status: "unavailable"; snapshot: null; issue: CategoryIssue }
+);
+
+type CategoryResult = {
+  category: string;
+  attemptedAt: string;
+} & (
+  | {
+      status: "fresh";
+      fetchedAt: string;
+      articleIds: string[];
+      issue: null;
+    }
+  | {
+      status: "stale";
+      fetchedAt: string;
+      articleIds: string[];
+      issue: CategoryIssue;
+    }
+  | {
+      status: "unavailable";
+      fetchedAt: null;
+      articleIds: [];
+      issue: CategoryIssue;
+    }
+);
+
+const MAX_NEWS_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 function httpUrl(value: unknown): URL | null {
   if (typeof value !== "string") return null;
   try {
@@ -42,25 +89,50 @@ function article(value: unknown, category: string): Article | null {
   const title = text(item?.title);
   const original = httpUrl(item?.readMoreUrl);
   if (!item || !title || !original) return null;
-  original.hash = "";
-  for (const key of [...original.searchParams.keys()]) {
+  // Нормализует только ключ: изменение query может сломать подписанную ссылку.
+  const canonical = new URL(original.href);
+  canonical.hash = "";
+  for (const key of [...canonical.searchParams.keys()]) {
     if (/^utm_/i.test(key) || ["fbclid", "gclid"].includes(key.toLowerCase()))
-      original.searchParams.delete(key);
+      canonical.searchParams.delete(key);
   }
-  original.searchParams.sort();
+  canonical.searchParams.sort();
   return {
-    id: `news_${createHash("sha256").update(original.href).digest("hex")}`,
+    id: `news_${createHash("sha256").update(canonical.href).digest("hex")}`,
     categories: [category],
     title,
     summary: text(item.content),
     language: "en",
     source: { name: original.hostname, url: `${original.origin}/` },
     originalUrl: original.href,
+    // У date/time источника нет надёжного часового пояса.
     publishedAt: null,
     publicationLabel:
       [text(item.date), text(item.time)].filter(Boolean).join(" ") || null,
     imageUrl: httpUrl(item.imageUrl)?.href ?? null,
   };
+}
+
+function normalizeArticles(value: unknown, category: string): Article[] {
+  const body = object(value);
+  if (
+    !body ||
+    body.success !== true ||
+    body.category !== category ||
+    !Array.isArray(body.data)
+  ) {
+    throw new SourceError("UPSTREAM_INVALID_RESPONSE");
+  }
+
+  const articles = new Map<string, Article>();
+  for (const value of body.data) {
+    const normalized = article(value, category);
+    if (normalized && !articles.has(normalized.id))
+      articles.set(normalized.id, normalized);
+  }
+  if (body.data.length && !articles.size)
+    throw new SourceError("UPSTREAM_INVALID_RESPONSE");
+  return [...articles.values()];
 }
 
 @Injectable()
@@ -75,14 +147,65 @@ export class NewsService {
     { id: "automobile", label: "Автомобили" },
     { id: "politics", label: "Политика" },
     { id: "world", label: "Мировые новости" },
-  ];
+  ] as const;
+
+  // Ключи ограничены каталогом: максимум девять успешных снимков.
+  private readonly snapshots = new Map<string, Snapshot>();
+  private readonly inFlight = new Map<string, Promise<CategoryOutcome>>();
+
+  private loadCategory(category: string): Promise<CategoryOutcome> {
+    const pending = this.inFlight.get(category);
+    if (pending) return pending;
+
+    const request = this.fetchCategory(category).finally(() => {
+      this.inFlight.delete(category);
+    });
+    this.inFlight.set(category, request);
+    return request;
+  }
+
+  private async fetchCategory(category: string): Promise<CategoryOutcome> {
+    const attemptedAt = new Date().toISOString();
+    try {
+      const url = new URL(env.inshortsApiUrl);
+      url.searchParams.set("category", category);
+      const articles = normalizeArticles(
+        await fetchJson(url, 10_000, undefined, MAX_NEWS_RESPONSE_BYTES),
+        category,
+      );
+      const snapshot = { articles, fetchedAt: new Date().toISOString() };
+      // Корректный пустой ответ тоже заменяет предыдущий снимок.
+      this.snapshots.set(category, snapshot);
+      return { category, attemptedAt, status: "fresh", snapshot, issue: null };
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error;
+      const snapshot = this.snapshots.get(category) ?? null;
+      const issue: CategoryIssue = {
+        code: error.code,
+        message: snapshot
+          ? "Не удалось обновить категорию. Показаны сохранённые данные."
+          : "Не удалось загрузить категорию.",
+        retryable: true,
+        retryAfterSeconds: error.retryAfterSeconds,
+      };
+      if (snapshot)
+        return { category, attemptedAt, status: "stale", snapshot, issue };
+      return {
+        category,
+        attemptedAt,
+        status: "unavailable",
+        snapshot: null,
+        issue,
+      };
+    }
+  }
 
   async list(input: unknown) {
     if (input !== undefined && typeof input !== "string")
       invalid("categories", "Ожидается список категорий через запятую.");
     const requested = [
       ...new Set(
-        ((input as string | undefined) ?? "technology,science,world")
+        (input ?? "technology,science,world")
           .split(",")
           .map((value) => value.trim()),
       ),
@@ -94,93 +217,72 @@ export class NewsService {
     ) {
       invalid("categories", "Укажите категории из каталога.");
     }
+
     const results = await Promise.all(
-      requested.map(async (category) => {
-        const attemptedAt = new Date().toISOString();
-        try {
-          const url = new URL(env.inshortsApiUrl);
-          url.searchParams.set("category", category);
-          const body = object(await fetchJson(url, 10_000));
-          if (
-            !body ||
-            body.success !== true ||
-            body.category !== category ||
-            !Array.isArray(body.data)
-          ) {
-            throw new SourceError("UPSTREAM_INVALID_RESPONSE");
-          }
-          const articles = body.data
-            .map((value) => article(value, category))
-            .filter((value): value is Article => value !== null);
-          if (body.data.length && !articles.length)
-            throw new SourceError("UPSTREAM_INVALID_RESPONSE");
-          return {
-            articles,
-            categoryResult: {
-              category,
-              status: "fresh",
-              fetchedAt: new Date().toISOString(),
-              attemptedAt,
-              articleIds: [...new Set(articles.map((item) => item.id))],
-              issue: null,
-            },
-          };
-        } catch (error) {
-          if (!(error instanceof SourceError)) throw error;
-          return {
-            articles: [] as Article[],
-            categoryResult: {
-              category,
-              status: "unavailable",
-              fetchedAt: null,
-              attemptedAt,
-              articleIds: [],
-              issue: {
-                code: error.code,
-                message: "Не удалось загрузить категорию.",
-                retryable: true,
-                retryAfterSeconds: error.retryAfterSeconds,
-              },
-            },
-          };
-        }
-      }),
+      requested.map((category) => this.loadCategory(category)),
     );
     const merged = new Map<string, { article: Article; fetchedAt: string }>();
-    for (const result of results) {
-      for (const item of result.articles) {
+    for (const { snapshot } of results) {
+      if (!snapshot) continue;
+      for (const item of snapshot.articles) {
         const existing = merged.get(item.id);
-        const fetchedAt = result.categoryResult.fetchedAt!;
-        if (!existing) merged.set(item.id, { article: item, fetchedAt });
-        else {
-          const categories = [
-            ...new Set([...existing.article.categories, ...item.categories]),
-          ];
-          const selected =
-            fetchedAt > existing.fetchedAt ? item : existing.article;
+        if (!existing) {
+          // Слияние категорий ответа не должно менять сохранённый снимок.
           merged.set(item.id, {
-            article: { ...selected, categories },
-            fetchedAt:
-              fetchedAt > existing.fetchedAt ? fetchedAt : existing.fetchedAt,
+            article: { ...item, categories: [...item.categories] },
+            fetchedAt: snapshot.fetchedAt,
           });
+          continue;
         }
+        const categories = [
+          ...new Set([...existing.article.categories, ...item.categories]),
+        ];
+        const newer = snapshot.fetchedAt > existing.fetchedAt;
+        merged.set(item.id, {
+          article: { ...(newer ? item : existing.article), categories },
+          fetchedAt: newer ? snapshot.fetchedAt : existing.fetchedAt,
+        });
       }
     }
+    const categoryResults = results.map((result): CategoryResult => {
+      const common = {
+        category: result.category,
+        attemptedAt: result.attemptedAt,
+      };
+      if (result.status === "unavailable") {
+        return {
+          ...common,
+          status: "unavailable",
+          fetchedAt: null,
+          articleIds: [],
+          issue: result.issue,
+        };
+      }
+      const snapshotFields = {
+        ...common,
+        fetchedAt: result.snapshot.fetchedAt,
+        articleIds: result.snapshot.articles.map((item) => item.id),
+      };
+      if (result.status === "fresh")
+        return { ...snapshotFields, status: "fresh", issue: null };
+      return { ...snapshotFields, status: "stale", issue: result.issue };
+    });
     const data = {
       articles: [...merged.values()].map((item) => item.article),
-      categoryResults: results.map((item) => item.categoryResult),
+      categoryResults,
     };
-    const available = results.filter(
-      (result) => result.categoryResult.status === "fresh",
-    ).length;
+    const available = categoryResults.some(
+      (result) => result.status !== "unavailable",
+    );
     const meta = {
       provider: "inshorts",
-      status:
-        available === results.length
+      status: !available
+        ? "unavailable"
+        : categoryResults.every((result) => result.status === "fresh")
           ? "fresh"
-          : available
-            ? "partial"
-            : "unavailable",
+          : categoryResults.every((result) => result.status === "stale")
+            ? "stale"
+            : "partial",
       requestedCategories: requested,
     };
     if (!available)

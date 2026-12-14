@@ -143,10 +143,40 @@ export class SourceError extends Error {
   }
 }
 
+async function readJson(
+  response: Response,
+  maxBytes?: number,
+): Promise<unknown> {
+  if (maxBytes === undefined) return response.json();
+  if (!response.body) throw new SourceError("UPSTREAM_INVALID_RESPONSE");
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) throw new SourceError("UPSTREAM_INVALID_RESPONSE");
+      chunks.push(value);
+    }
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, size)));
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // Ошибка очистки не должна подменять причину сбоя чтения/разбора.
+    }
+    reader.releaseLock();
+  }
+}
+
 export async function fetchJson(
   url: URL,
   timeout: number,
   signal = AbortSignal.timeout(timeout),
+  maxResponseBytes?: number,
 ): Promise<unknown> {
   try {
     const response = await fetch(url, {
@@ -163,6 +193,9 @@ export async function fetchJson(
           : Number.isFinite(retryDate) && retryDate > Date.now()
             ? Math.ceil((retryDate - Date.now()) / 1000)
             : null;
+      await response.body?.cancel().catch(() => {
+        // Сохраняет исходную HTTP-ошибку, даже если отмена тела не удалась.
+      });
       throw new SourceError(
         response.status === 429
           ? "UPSTREAM_RATE_LIMITED"
@@ -170,16 +203,15 @@ export async function fetchJson(
         retry,
       );
     }
-    try {
-      return await response.json();
-    } catch (error) {
-      if (signal.aborted) throw error;
-      throw new SourceError("UPSTREAM_INVALID_RESPONSE");
-    }
+    return await readJson(response, maxResponseBytes);
   } catch (error) {
     if (error instanceof SourceError) throw error;
     throw new SourceError(
-      signal.aborted ? "UPSTREAM_TIMEOUT" : "UPSTREAM_UNAVAILABLE",
+      signal.aborted
+        ? "UPSTREAM_TIMEOUT"
+        : error instanceof SyntaxError
+          ? "UPSTREAM_INVALID_RESPONSE"
+          : "UPSTREAM_UNAVAILABLE",
     );
   }
 }
