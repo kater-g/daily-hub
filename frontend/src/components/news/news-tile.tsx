@@ -10,6 +10,7 @@ import { INTERESTS, isInterestId } from "@/lib/interests";
 import { useNewsStore } from "@/stores/news-store";
 import { useProfileStore } from "@/stores/profile-store";
 import { NewsList } from "./news-list";
+import { useTranslationsStore } from "@/stores/translations-store";
 
 export function NewsTile() {
   const interestKey = useProfileStore(
@@ -25,6 +26,12 @@ export function NewsTile() {
   const storageReadError = useNewsStore((state) => state.storageReadError);
   const storageWriteError = useNewsStore((state) => state.storageWriteError);
   const loadNews = useNewsStore((state) => state.loadNews);
+  const translationReadError = useTranslationsStore(
+    (state) => state.storageReadError,
+  );
+  const translationWriteError = useTranslationsStore(
+    (state) => state.storageWriteError,
+  );
   const hasInterests = interestKey.length > 0;
   const matchesInterests = requestedKey === interestKey;
   const isLoading =
@@ -141,7 +148,12 @@ export function NewsTile() {
               })}
             </ul>
           )}
-          {[storageReadError, storageWriteError]
+          {[
+            storageReadError,
+            storageWriteError,
+            translationReadError,
+            translationWriteError,
+          ]
             .filter((message): message is string => Boolean(message))
             .map((message) => (
               <p
