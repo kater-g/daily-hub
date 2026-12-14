@@ -1,0 +1,190 @@
+import { useEffect } from "react";
+import { Newspaper, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
+import { Tile } from "@/components/shared/tile";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { INTERESTS, isInterestId } from "@/lib/interests";
+import { useNewsStore } from "@/stores/news-store";
+import { useProfileStore } from "@/stores/profile-store";
+import { NewsList } from "./news-list";
+
+export function NewsTile() {
+  const interestKey = useProfileStore(
+    (state) => state.profile?.interests.join(",") ?? "",
+  );
+  const articles = useNewsStore((state) => state.articles);
+  const categoryResults = useNewsStore((state) => state.categoryResults);
+  const requestedKey = useNewsStore((state) =>
+    state.requestedCategories.join(","),
+  );
+  const status = useNewsStore((state) => state.status);
+  const error = useNewsStore((state) => state.error);
+  const storageReadError = useNewsStore((state) => state.storageReadError);
+  const storageWriteError = useNewsStore((state) => state.storageWriteError);
+  const loadNews = useNewsStore((state) => state.loadNews);
+  const hasInterests = interestKey.length > 0;
+  const matchesInterests = requestedKey === interestKey;
+  const isLoading =
+    hasInterests &&
+    (!matchesInterests || status === "idle" || status === "loading");
+  const visibleArticles = matchesInterests ? articles : [];
+  const visibleResults = matchesInterests ? categoryResults : [];
+  const unavailable = matchesInterests && status === "unavailable";
+
+  function refresh() {
+    if (hasInterests)
+      void loadNews(interestKey.split(",").filter(isInterestId));
+  }
+
+  useEffect(() => {
+    if (interestKey) void loadNews(interestKey.split(",").filter(isInterestId));
+  }, [interestKey, loadNews]);
+
+  const badge = !hasInterests
+    ? null
+    : isLoading
+      ? "Обновляем…"
+      : status === "stale"
+        ? "Сохранённые"
+        : status === "partial"
+          ? "Часть данных"
+          : unavailable
+            ? "Недоступны"
+            : null;
+  const chooseInterests = (
+    <Button asChild variant="secondary" size="sm">
+      <a href="#profile">
+        {hasInterests ? "Изменить интересы" : "Выбрать интересы"}
+      </a>
+    </Button>
+  );
+  const statusMessage = !hasInterests
+    ? ""
+    : isLoading
+      ? "Обновляем новости."
+      : visibleArticles.length
+        ? `В подборке ${visibleArticles.length} новостей.${status === "fresh" ? " Данные обновлены." : " Есть категории, которые не удалось обновить."}`
+        : "";
+
+  return (
+    <Tile
+      area="news"
+      title="Новости"
+      icon={Newspaper}
+      contentClassName="flex flex-col gap-4"
+      headerActions={
+        <>
+          {badge && <Badge variant="secondary">{badge}</Badge>}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={refresh}
+            disabled={!hasInterests || isLoading}
+            aria-label="Обновить новости"
+          >
+            <RefreshCw aria-hidden="true" /> Обновить
+          </Button>
+        </>
+      }
+    >
+      <p role="status" aria-atomic="true" className="sr-only">
+        {statusMessage}
+      </p>
+      {!hasInterests ? (
+        <EmptyState
+          icon={SlidersHorizontal}
+          title="Что вам интересно?"
+          description="Выберите интересы в профиле — соберём новости по вашим темам."
+          action={chooseInterests}
+        />
+      ) : (
+        <>
+          <div className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
+            <p className="wrap-anywhere">
+              Темы:{" "}
+              {INTERESTS.filter(({ id }) => interestKey.split(",").includes(id))
+                .map(({ label }) => label)
+                .join(", ")}
+              .
+            </p>
+            <a
+              href="#profile"
+              className="w-fit rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              Изменить интересы
+            </a>
+          </div>
+          {visibleResults.some(
+            (result) => result.notice || result.status === "unavailable",
+          ) && (
+            <ul
+              aria-label="Состояние категорий"
+              className="flex flex-col gap-2 rounded-lg bg-secondary p-3 text-xs leading-relaxed"
+            >
+              {visibleResults.map((result) => {
+                const message = result.notice ?? result.issue?.message;
+                if (!message) return null;
+                return (
+                  <li key={result.category} className="wrap-anywhere">
+                    <span className="font-medium">
+                      {INTERESTS.find(({ id }) => id === result.category)
+                        ?.label ?? result.category}
+                      :{" "}
+                    </span>
+                    {message}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {[storageReadError, storageWriteError]
+            .filter((message): message is string => Boolean(message))
+            .map((message) => (
+              <p
+                key={message}
+                role="alert"
+                className="text-xs leading-relaxed text-destructive wrap-anywhere"
+              >
+                {message}
+              </p>
+            ))}
+          <div aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
+            {visibleArticles.length > 0 ? (
+              <NewsList articles={visibleArticles} />
+            ) : isLoading ? (
+              <div aria-hidden="true" className="flex flex-col gap-3">
+                {[0, 1, 2].map((item) => (
+                  <div
+                    key={item}
+                    className="flex flex-col gap-3 rounded-xl border p-4"
+                  >
+                    <Skeleton className="h-3 w-24 motion-reduce:animate-none" />
+                    <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+                    <Skeleton className="h-16 w-full motion-reduce:animate-none" />
+                    <Skeleton className="h-8 w-40 motion-reduce:animate-none" />
+                  </div>
+                ))}
+              </div>
+            ) : unavailable ? (
+              <ErrorState
+                message={error ?? "Не удалось загрузить новости."}
+                onRetry={refresh}
+              />
+            ) : (
+              <EmptyState
+                icon={Newspaper}
+                title="Пока нет новостей"
+                description="В доступной подборке нет материалов по этим темам. Попробуйте обновить новости позже или изменить интересы."
+                action={chooseInterests}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </Tile>
+  );
+}
