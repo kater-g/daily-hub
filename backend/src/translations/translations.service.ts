@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import { env } from "../config/env.js";
 import {
@@ -36,9 +37,27 @@ function splitText(input: string): string[] {
   return chunks;
 }
 
+type TranslationResult = {
+  data: {
+    originalText: string;
+    translatedText: string;
+    sourceLanguage: "en";
+    targetLanguage: "ru";
+    machineTranslated: true;
+  };
+  meta: { provider: "mymemory"; cache: "hit" | "miss"; translatedAt: string };
+};
+
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 1000;
 @Injectable()
 export class TranslationsService {
-  async translate(input: unknown) {
+  private readonly cache = new Map<
+    string,
+    { result: TranslationResult; expiresAt: number }
+  >();
+  private readonly inFlight = new Map<string, Promise<TranslationResult>>();
+  async translate(input: unknown): Promise<TranslationResult> {
     const body = fields(input);
     only(body, ["text", "sourceLanguage", "targetLanguage"]);
     if (typeof body.text !== "string") invalid("text", "Ожидается текст.");
@@ -54,6 +73,49 @@ export class TranslationsService {
       invalid("sourceLanguage", "Поддерживается только en.");
     if (body.targetLanguage !== "ru")
       invalid("targetLanguage", "Поддерживается только ru.");
+    const key = createHash("sha256")
+      .update(
+        JSON.stringify([
+          body.sourceLanguage,
+          body.targetLanguage,
+          originalText,
+        ]),
+      )
+      .digest("hex");
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      this.cache.delete(key);
+      this.cache.set(key, cached);
+      return {
+        data: cached.result.data,
+        meta: { ...cached.result.meta, cache: "hit" },
+      };
+    }
+    this.cache.delete(key);
+    const pending = this.inFlight.get(key);
+    if (pending) return pending;
+    const request = this.requestTranslation(originalText)
+      .then((result) => {
+        const now = Date.now();
+        for (const [id, entry] of this.cache) {
+          if (entry.expiresAt <= now) this.cache.delete(id);
+        }
+        this.cache.set(key, { result, expiresAt: now + CACHE_TTL_MS });
+        while (this.cache.size > MAX_CACHE_ENTRIES) {
+          const oldest = this.cache.keys().next().value;
+          if (oldest === undefined) break;
+          this.cache.delete(oldest);
+        }
+        return result;
+      })
+      .finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, request);
+    return request;
+  }
+
+  private async requestTranslation(
+    originalText: string,
+  ): Promise<TranslationResult> {
     const signal = AbortSignal.timeout(20_000);
     const translated: string[] = [];
     try {
