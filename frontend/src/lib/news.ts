@@ -71,6 +71,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+export function isNewsId(value: unknown): value is string {
+  return typeof value === "string" && /^news_[a-f0-9]{64}$/.test(value);
+}
+
 function isTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const date = new Date(value);
@@ -100,8 +104,7 @@ function nullableText(value: unknown): value is string | null {
 function parseArticle(value: unknown): NewsArticle | null {
   if (
     !isRecord(value) ||
-    typeof value.id !== "string" ||
-    !/^news_[a-f0-9]{64}$/.test(value.id) ||
+    !isNewsId(value.id) ||
     !Array.isArray(value.categories) ||
     !value.categories.length ||
     !value.categories.every(isInterestId) ||
