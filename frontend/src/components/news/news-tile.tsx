@@ -11,8 +11,44 @@ import { useNewsStore } from "@/stores/news-store";
 import { useProfileStore } from "@/stores/profile-store";
 import { NewsList } from "./news-list";
 import { useTranslationsStore } from "@/stores/translations-store";
+import {
+  NEWS_REACTIONS_STORAGE_KEY,
+  useNewsReactionsStore,
+} from "@/stores/news-reactions-store";
 
 export function NewsTile() {
+  const reactionCount = useNewsReactionsStore(
+    (state) => Object.keys(state.reactions).length,
+  );
+  const reactionsHydrated = useNewsReactionsStore((state) => state.isHydrated);
+  const reactionError = useNewsReactionsStore((state) => state.storageError);
+  const reactionWarning = useNewsReactionsStore(
+    (state) => state.storageWarning,
+  );
+  const reactionsSaving = useNewsReactionsStore((state) => state.isSaving);
+  const reactionAnnouncement = useNewsReactionsStore(
+    (state) => state.announcement,
+  );
+  const clearReactions = useNewsReactionsStore((state) => state.clearReactions);
+  const retryReactions = useNewsReactionsStore((state) => state.retrySave);
+  const refreshReactions = useNewsReactionsStore(
+    (state) => state.refreshStorage,
+  );
+
+  useEffect(() => {
+    refreshReactions();
+    function syncReactions(event: StorageEvent) {
+      if (event.key !== NEWS_REACTIONS_STORAGE_KEY && event.key !== null)
+        return;
+      try {
+        if (event.storageArea === localStorage) refreshReactions();
+      } catch {
+        refreshReactions();
+      }
+    }
+    window.addEventListener("storage", syncReactions);
+    return () => window.removeEventListener("storage", syncReactions);
+  }, [refreshReactions]);
   const interestKey = useProfileStore(
     (state) => state.profile?.interests.join(",") ?? "",
   );
@@ -101,6 +137,52 @@ export function NewsTile() {
       <p role="status" aria-atomic="true" className="sr-only">
         {statusMessage}
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">
+          {reactionsSaving ? "Сохраняем реакции…" : `Реакций: ${reactionCount}`}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={
+            !reactionsHydrated ||
+            reactionsSaving ||
+            (reactionCount === 0 && !reactionError && !reactionWarning)
+          }
+          onClick={() => void clearReactions()}
+        >
+          Сбросить реакции
+        </Button>
+      </div>
+      <p role="status" aria-atomic="true" className="sr-only">
+        {reactionsSaving ? "Сохраняем реакции…" : reactionAnnouncement}
+      </p>
+      {reactionWarning && (
+        <p
+          role="status"
+          className="text-xs text-muted-foreground wrap-anywhere"
+        >
+          {reactionWarning}
+        </p>
+      )}
+      {reactionError && (
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-xs text-destructive wrap-anywhere">
+            {reactionError}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void retryReactions()}
+            disabled={reactionsSaving}
+            aria-label="Повторить чтение или сохранение реакций"
+          >
+            Повторить
+          </Button>
+        </div>
+      )}
       {!hasInterests ? (
         <EmptyState
           icon={SlidersHorizontal}

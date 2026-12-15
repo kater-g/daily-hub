@@ -1,20 +1,34 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ExternalLink, Languages } from "lucide-react";
+import { ExternalLink, Languages, ThumbsUp, ThumbsDown } from "lucide-react";
 import { Title } from "@/components/shared/title";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { NewsArticle } from "@/lib/news";
+import { INTERESTS } from "@/lib/interests";
+import { useProfileStore } from "@/stores/profile-store";
 import {
   TRANSLATION_CACHE_TTL_MS,
   cachedTranslation,
   translationKey,
 } from "@/lib/translations";
 import { useTranslationsStore } from "@/stores/translations-store";
+import { useNewsReactionsStore } from "@/stores/news-reactions-store";
 
 type NewsCardProps = { article: NewsArticle };
 
 export function NewsCard({ article }: NewsCardProps) {
   const titleId = useId();
+  const reasonId = `${titleId}-reason`;
+  const interests = useProfileStore((state) => state.profile?.interests);
+  const matchingInterests = INTERESTS.filter(
+    ({ id }) => interests?.includes(id) && article.categories.includes(id),
+  );
+  const reaction = useNewsReactionsStore(
+    (state) => state.reactions[article.id],
+  );
+  const reactionsHydrated = useNewsReactionsStore((state) => state.isHydrated);
+  const reactionsSaving = useNewsReactionsStore((state) => state.isSaving);
+  const setReaction = useNewsReactionsStore((state) => state.setReaction);
   const cardRef = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(
     () => typeof IntersectionObserver === "undefined",
@@ -111,6 +125,7 @@ export function NewsCard({ article }: NewsCardProps) {
     <article
       ref={cardRef}
       aria-labelledby={titleId}
+      aria-describedby={matchingInterests.length ? reasonId : undefined}
       className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -121,6 +136,16 @@ export function NewsCard({ article }: NewsCardProps) {
           <span className="sr-only">Язык оригинала: английский. </span>EN
         </Badge>
       </div>
+      {matchingInterests.length > 0 && (
+        <Badge
+          id={reasonId}
+          variant="secondary"
+          className="max-w-full rounded-md whitespace-normal text-left leading-relaxed wrap-anywhere"
+        >
+          По вашим интересам:{" "}
+          {matchingInterests.map(({ label }) => label).join(", ")}
+        </Badge>
+      )}
       <Title
         as="h3"
         id={titleId}
@@ -247,6 +272,47 @@ export function NewsCard({ article }: NewsCardProps) {
           >
             Открыть источник <ExternalLink aria-hidden="true" />
           </a>
+        </Button>
+      </div>
+      <div
+        role="group"
+        aria-label="Реакция на новость"
+        aria-busy={reactionsSaving}
+        className="flex flex-wrap gap-2"
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant={reaction === "like" ? "default" : "outline"}
+          disabled={!reactionsHydrated || reactionsSaving}
+          aria-pressed={reaction === "like"}
+          aria-label={`Интересно: ${title}`}
+          onClick={() =>
+            void setReaction(
+              article.id,
+              reaction === "like" ? null : "like",
+              title,
+            )
+          }
+        >
+          <ThumbsUp aria-hidden="true" /> Интересно
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={reaction === "dislike" ? "default" : "outline"}
+          disabled={!reactionsHydrated || reactionsSaving}
+          aria-pressed={reaction === "dislike"}
+          aria-label={`Не интересно: ${title}`}
+          onClick={() =>
+            void setReaction(
+              article.id,
+              reaction === "dislike" ? null : "dislike",
+              title,
+            )
+          }
+        >
+          <ThumbsDown aria-hidden="true" /> Не интересно
         </Button>
       </div>
     </article>
