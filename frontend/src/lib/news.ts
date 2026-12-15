@@ -77,10 +77,15 @@ export function isNewsId(value: unknown): value is string {
 
 function isTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
-  const date = new Date(value);
+  const normalized = value.replace(
+    /\.(\d{1,3})Z$/,
+    (_match, fraction: string) => `.${fraction.padEnd(3, "0")}Z`,
+  );
+  const date = new Date(normalized);
   if (!Number.isFinite(date.getTime())) return false;
   const iso = date.toISOString();
-  return value === iso || value === iso.replace(".000Z", "Z");
+  // Сравнение сохраняет проверку календарной даты: Date нормализует 30 февраля.
+  return normalized === iso || normalized === iso.replace(".000Z", "Z");
 }
 
 function isHttpUrl(value: unknown): value is string {
@@ -97,8 +102,8 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
-function nullableText(value: unknown): value is string | null {
-  return value === null || typeof value === "string";
+function normalizeOptionalText(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() || null : null;
 }
 
 function parseArticle(value: unknown): NewsArticle | null {
@@ -110,36 +115,34 @@ function parseArticle(value: unknown): NewsArticle | null {
     !value.categories.every(isInterestId) ||
     typeof value.title !== "string" ||
     !value.title.trim() ||
-    !nullableText(value.summary) ||
     value.language !== "en" ||
     !isRecord(value.source) ||
     typeof value.source.name !== "string" ||
     !value.source.name.trim() ||
     !isHttpUrl(value.source.url) ||
-    !isHttpUrl(value.originalUrl) ||
-    (value.publishedAt !== null && !isTimestamp(value.publishedAt)) ||
-    !nullableText(value.publicationLabel) ||
-    (value.imageUrl !== null && !isHttpUrl(value.imageUrl))
+    !isHttpUrl(value.originalUrl)
   )
     return null;
   return {
     id: value.id,
     categories: [...new Set(value.categories)],
-    title: value.title,
-    summary: value.summary,
+    title: value.title.trim(),
+    summary: normalizeOptionalText(value.summary),
     language: "en",
-    source: { name: value.source.name, url: value.source.url },
+    source: { name: value.source.name.trim(), url: value.source.url },
     originalUrl: value.originalUrl,
-    publishedAt: value.publishedAt,
-    publicationLabel: value.publicationLabel,
-    imageUrl: value.imageUrl,
+    publishedAt: isTimestamp(value.publishedAt)
+      ? new Date(value.publishedAt).toISOString()
+      : null,
+    publicationLabel: normalizeOptionalText(value.publicationLabel),
+    imageUrl: isHttpUrl(value.imageUrl) ? value.imageUrl.trim() : null,
   };
 }
 
 export function parseNewsSnapshot(
   value: unknown,
   category: InterestId,
-): NewsSnapshot | null {
+): { snapshot: NewsSnapshot; recovered: boolean } | null {
   if (
     !isRecord(value) ||
     !isTimestamp(value.fetchedAt) ||
@@ -147,15 +150,24 @@ export function parseNewsSnapshot(
   )
     return null;
   const articles = new Map<string, NewsArticle>();
+  let recovered = false;
   for (const raw of value.articles) {
     const article = parseArticle(raw);
-    if (!article || !article.categories.includes(category)) return null;
+    if (!article || !article.categories.includes(category)) {
+      recovered = true;
+      continue;
+    }
     if (!articles.has(article.id))
       articles.set(article.id, { ...article, categories: [category] });
   }
+  // Потеря всех элементов непустого снимка не означает «новостей нет».
+  if (value.articles.length > 0 && articles.size === 0) return null;
   return {
-    articles: [...articles.values()],
-    fetchedAt: new Date(value.fetchedAt).toISOString(),
+    snapshot: {
+      articles: [...articles.values()],
+      fetchedAt: new Date(value.fetchedAt).toISOString(),
+    },
+    recovered,
   };
 }
 
@@ -163,9 +175,9 @@ function parseIssue(value: unknown): NewsIssue | null {
   if (
     !isRecord(value) ||
     typeof value.code !== "string" ||
-    !value.code ||
+    !value.code.trim() ||
     typeof value.message !== "string" ||
-    !value.message ||
+    !value.message.trim() ||
     typeof value.retryable !== "boolean" ||
     (value.retryAfterSeconds !== null &&
       (typeof value.retryAfterSeconds !== "number" ||
@@ -174,8 +186,8 @@ function parseIssue(value: unknown): NewsIssue | null {
   )
     return null;
   return {
-    code: value.code,
-    message: value.message,
+    code: value.code.trim(),
+    message: value.message.trim(),
     retryable: value.retryable,
     retryAfterSeconds: value.retryAfterSeconds,
   };
@@ -234,9 +246,19 @@ export function parseNewsResponse(
 
   const articles = new Map<string, NewsArticle>();
   const duplicates = new Set<string>();
+  const rejectedCategories = new Set<InterestId>();
   for (const raw of data.articles) {
     const article = parseArticle(raw);
-    if (!article) continue;
+    if (!article) {
+      // Даже неупомянутая в articleIds запись делает заявленную категорию
+      // противоречивой. Иначе повреждённый ответ может стать пустым fresh.
+      if (isRecord(raw) && Array.isArray(raw.categories)) {
+        for (const category of raw.categories) {
+          if (isInterestId(category)) rejectedCategories.add(category);
+        }
+      }
+      continue;
+    }
     if (articles.has(article.id)) duplicates.add(article.id);
     else articles.set(article.id, article);
   }
@@ -247,6 +269,7 @@ export function parseNewsResponse(
     );
     const row: unknown = matches[0];
     if (
+      rejectedCategories.has(category) ||
       matches.length !== 1 ||
       !isRecord(row) ||
       !isTimestamp(row.attemptedAt) ||

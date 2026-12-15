@@ -43,14 +43,16 @@ export function readNewsCache(): NewsCacheReadResult {
     let recovered = Object.keys(stored).some((key) => !isInterestId(key));
     for (const { id } of INTERESTS) {
       if (!Object.hasOwn(stored, id)) continue;
-      const snapshot = parseNewsSnapshot(stored[id], id);
-      if (snapshot) snapshots[id] = snapshot;
-      else recovered = true;
+      const parsed = parseNewsSnapshot(stored[id], id);
+      if (parsed) {
+        snapshots[id] = parsed.snapshot;
+        recovered ||= parsed.recovered;
+      } else recovered = true;
     }
     return {
       snapshots,
       error: recovered
-        ? "Кэш новостей восстановлен частично: повреждённые категории пропущены."
+        ? "Кэш новостей восстановлен частично: повреждённые новости или категории пропущены."
         : null,
       accessible: true,
     };
