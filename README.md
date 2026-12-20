@@ -88,7 +88,7 @@ Frontend этим конфигом не размещается. База дан�
 
 Если Web Service уже создан вручную, второй создавать не нужно: перенесите в его настройки параметры из `render.yaml`: Root Directory — `backend`, Build Command — `npm ci --include=dev && npm run build`, Start Command — `npm start`, Health Check Path — `/api/v1/news/categories`, а также переменные из `envVars`. Выберите Free.
 
-Автодеплой в конфиге отключён: последующие версии запускайте через **Manual Deploy → Deploy latest commit**. Для вручную созданного сервиса отключите Auto-Deploy в его настройках, если нужен такой же режим.
+Автодеплой в конфиге включён: после отправки изменений backend в подключённую ветку Render автоматически собирает и размещает новую версию. Для вручную созданного сервиса выберите **Auto-Deploy → On Commit**. При `rootDir: backend` изменения вне этой директории сами по себе не запускают сборку.
 
 Для frontend на отдельном домене потребуется настроить CORS на backend и задать при сборке frontend `VITE_API_BASE_URL=https://<адрес-сервиса>/api/v1`. Сейчас CORS не включён; альтернативой служит прокси `/api` на хостинге frontend. `API_PROXY_TARGET` работает только в режиме разработки Vite.
 
