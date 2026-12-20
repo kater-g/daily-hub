@@ -1,75 +1,77 @@
-# React + TypeScript + Vite
+# Daily Hub — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Клиентская часть персонального кабинета: профиль, календарь, привычки, новости с переводом и реакциями, локальный гороскоп, установка дня, Таро и кубик.
 
-Currently, two official plugins are available:
+Стек: React, TypeScript, Vite, Zustand, Tailwind CSS, shadcn/ui и Lucide. Интерфейс использует светлую тему и адаптивную сетку плиток.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Полный запуск проекта, ручные сценарии проверки, внешние сервисы и известные ограничения описаны в [основном README](../README.md).
 
-## React Compiler
+## Быстрый запуск
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Команды этого файла выполняются из директории `frontend/`. Требования к Node.js приведены в основном README.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Создайте `.env` на основе [.env.example](.env.example). Для первого запуска в PowerShell:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
+
+Значения по умолчанию:
+
+```dotenv
+VITE_API_BASE_URL=/api/v1
+API_PROXY_TARGET=http://localhost:3000
+```
+
+- `VITE_API_BASE_URL` — адрес API для браузера.
+- `API_PROXY_TARGET` — адрес backend для прокси Vite при разработке. Если изменили порт backend, обновите эту переменную. После изменения `.env` перезапустите Vite.
+
+```sh
+npm run dev
+```
+
+Адрес по умолчанию — [localhost:5173](http://localhost:5173); фактический адрес указан в терминале. Из корня репозитория frontend запускается командой `npm run dev:frontend`.
+
+Для загрузки свежих новостей и получения переводов нужен запущенный backend. Локальные плитки работают без него; новости при недоступности сервера восстанавливаются из ранее полученного клиентского резерва, если он есть.
+
+## Команды
+
+| Команда            | Назначение                                           |
+| ------------------ | ---------------------------------------------------- |
+| `npm run dev`      | Сервер разработки с HMR                              |
+| `npm run build`    | Проверка TypeScript и сборка в `dist/`               |
+| `npm run lint`     | Проверка ESLint                                      |
+| `npm run lint:fix` | ESLint с автоматическим исправлением замечаний       |
+| `npm run preview`  | Локальный просмотр предварительно собранного `dist/` |
+
+Настройка доступа к API при размещении сборки описана в основном README. Интеграционная проверка внешних сервисов запускается из backend; отдельной команды `test` у frontend нет.
+
+## Структура кода
+
+| Путь                     | Содержимое                                                          |
+| ------------------------ | ------------------------------------------------------------------- |
+| `src/pages/`             | Страница кабинета                                                   |
+| `src/components/`        | Плитки и компоненты отдельных функций                               |
+| `src/components/shared/` | Общие компоненты: Tile, Title, EmptyState, ErrorState               |
+| `src/components/ui/`     | Базовые компоненты shadcn/ui                                        |
+| `src/stores/`            | Состояние Zustand, сохранение и работа с API                        |
+| `src/lib/`               | Валидация, даты, справочники, парсинг, кеши и ранжирование новостей |
+| `src/hooks/`             | Хук актуальной сегодняшней даты                                     |
+| `src/styles/`            | Токены светлой темы                                                 |
+| `src/App.css`            | Адаптивная сетка кабинета                                           |
+
+Алиас `@/` указывает на `src/`.
+
+## Состояние и поведение
+
+- Профиль, привычки, отметки по датам, карты Таро, реакции, снимки новостей и переводы сохраняются в localStorage. Черновик профиля хранится в sessionStorage.
+- Выбранный день, просматриваемый месяц и последний бросок кубика остаются в памяти интерфейса и сбрасываются после F5.
+- Гороскоп и установка вычисляются локально по выбранной дате; гороскоп также учитывает знак из профиля. Карта фиксируется после первого успешного вытягивания на дату, кубик можно бросать повторно.
+- Интересы определяют категории новостей. Ранжирование поднимает статьи с «интересно» и опускает статьи с «не интересно», сохраняя исходный порядок внутри групп. Сброс реакций возвращает исходную последовательность текущей подборки и сохраняет интересы.
+- Карточки объясняют совпадение с интересами и причину приоритета. Заголовки видимых новостей переводятся автоматически, описания — по кнопке. Ошибка перевода оставляет доступными оригинал и ссылку на источник.
+
+Подробные правила, ключи хранилищ и обработка ошибок: [frontend-state-storage.md](docs/frontend-state-storage.md). Форматы API: [контракты backend](../backend/docs/contracts/README.md).
