@@ -201,7 +201,7 @@ export const useNewsReactionsStore = create<NewsReactionsStore>((set, get) => {
             );
             const message =
               clearPending && Object.keys(pending).length === 0
-                ? "Все реакции сброшены. Интересы и другие данные сохранены."
+                ? "Все реакции сброшены. Исходный порядок подборки восстановлен. Интересы и другие данные сохранены."
                 : `${clearPending ? "Предыдущие реакции сброшены. " : ""}${pendingMessage} Сохранено.`;
             generation = nextGeneration;
             discardPending();

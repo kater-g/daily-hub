@@ -1,19 +1,19 @@
-import type { NewsArticle } from "@/lib/news";
+import type { RankedNewsArticle } from "@/lib/news-ranking";
 import { NewsCard } from "./news-card";
 
-type NewsListProps = { articles: readonly NewsArticle[] };
+type NewsListProps = { items: readonly RankedNewsArticle[] };
 
-export function NewsList({ articles }: NewsListProps) {
+export function NewsList({ items }: NewsListProps) {
   return (
     <ul
       role="list"
       aria-label="Подборка новостей"
       tabIndex={0}
-      className="flex max-h-107 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex max-h-80 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {articles.map((article) => (
+      {items.map(({ article, orderReason }) => (
         <li key={article.id} className="min-w-0">
-          <NewsCard article={article} />
+          <NewsCard article={article} orderReason={orderReason} />
         </li>
       ))}
     </ul>

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Newspaper, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { INTERESTS, isInterestId } from "@/lib/interests";
+import { rankNewsArticles } from "@/lib/news-ranking";
 import { useNewsStore } from "@/stores/news-store";
 import { useProfileStore } from "@/stores/profile-store";
 import { NewsList } from "./news-list";
@@ -17,6 +18,7 @@ import {
 } from "@/stores/news-reactions-store";
 
 export function NewsTile() {
+  const reactions = useNewsReactionsStore((state) => state.reactions);
   const reactionCount = useNewsReactionsStore(
     (state) => Object.keys(state.reactions).length,
   );
@@ -74,6 +76,10 @@ export function NewsTile() {
     hasInterests &&
     (!matchesInterests || status === "idle" || status === "loading");
   const visibleArticles = matchesInterests ? articles : [];
+  const rankedArticles = useMemo(
+    () => (matchesInterests ? rankNewsArticles(articles, reactions) : []),
+    [matchesInterests, articles, reactions],
+  );
   const visibleResults = matchesInterests ? categoryResults : [];
   const unavailable = matchesInterests && status === "unavailable";
 
@@ -158,6 +164,13 @@ export function NewsTile() {
       <p role="status" aria-atomic="true" className="sr-only">
         {reactionsSaving ? "Сохраняем реакции…" : reactionAnnouncement}
       </p>
+      {visibleArticles.length > 0 && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Сначала «интересно», затем без реакции, в конце «не интересно». Внутри
+          групп сохраняется исходная последовательность. Сброс возвращает
+          исходный порядок и сохраняет интересы.
+        </p>
+      )}
       {reactionWarning && (
         <p
           role="status"
@@ -248,7 +261,7 @@ export function NewsTile() {
             ))}
           <div aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
             {visibleArticles.length > 0 ? (
-              <NewsList articles={visibleArticles} />
+              <NewsList items={rankedArticles} />
             ) : isLoading ? (
               <div aria-hidden="true" className="flex flex-col gap-3">
                 {[0, 1, 2].map((item) => (

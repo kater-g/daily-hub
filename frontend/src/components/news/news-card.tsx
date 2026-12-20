@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ExternalLink, Languages, ThumbsUp, ThumbsDown } from "lucide-react";
 import { Title } from "@/components/shared/title";
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +13,14 @@ import {
 } from "@/lib/translations";
 import { useTranslationsStore } from "@/stores/translations-store";
 import { useNewsReactionsStore } from "@/stores/news-reactions-store";
+import type { NewsReaction } from "@/stores/news-reactions-store";
 
-type NewsCardProps = { article: NewsArticle };
+type NewsCardProps = { article: NewsArticle; orderReason: string };
 
-export function NewsCard({ article }: NewsCardProps) {
+export function NewsCard({ article, orderReason }: NewsCardProps) {
   const titleId = useId();
   const reasonId = `${titleId}-reason`;
+  const orderReasonId = `${titleId}-order`;
   const interests = useProfileStore((state) => state.profile?.interests);
   const matchingInterests = INTERESTS.filter(
     ({ id }) => interests?.includes(id) && article.categories.includes(id),
@@ -30,6 +32,7 @@ export function NewsCard({ article }: NewsCardProps) {
   const reactionsSaving = useNewsReactionsStore((state) => state.isSaving);
   const setReaction = useNewsReactionsStore((state) => state.setReaction);
   const cardRef = useRef<HTMLElement>(null);
+  const reactionFocus = useRef<HTMLButtonElement | null>(null);
   const [visible, setVisible] = useState(
     () => typeof IntersectionObserver === "undefined",
   );
@@ -86,6 +89,14 @@ export function NewsCard({ article }: NewsCardProps) {
   const hasPublicationTime =
     publishedAt !== null && Number.isFinite(publishedAt.getTime());
 
+  useLayoutEffect(() => {
+    const button = reactionFocus.current;
+    if (!button || reactionsSaving) return;
+    reactionFocus.current = null;
+    if (button.isConnected && document.activeElement === document.body)
+      button.focus();
+  }, [reaction, reactionsSaving]);
+
   useEffect(() => {
     const card = cardRef.current;
     if (!card) return;
@@ -115,6 +126,18 @@ export function NewsCard({ article }: NewsCardProps) {
     return () => clearTimeout(timer);
   }, [visible, article.title, titleReceivedAt, translate]);
 
+  function handleReaction(
+    button: HTMLButtonElement,
+    nextReaction: NewsReaction,
+  ) {
+    reactionFocus.current = button;
+    void setReaction(
+      article.id,
+      reaction === nextReaction ? null : nextReaction,
+      title,
+    );
+  }
+
   function translateSummary() {
     if (!article.summary?.trim()) return;
     setSummaryChoice(summaryKey);
@@ -125,7 +148,11 @@ export function NewsCard({ article }: NewsCardProps) {
     <article
       ref={cardRef}
       aria-labelledby={titleId}
-      aria-describedby={matchingInterests.length ? reasonId : undefined}
+      aria-describedby={
+        matchingInterests.length
+          ? `${reasonId} ${orderReasonId}`
+          : orderReasonId
+      }
       className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -146,6 +173,12 @@ export function NewsCard({ article }: NewsCardProps) {
           {matchingInterests.map(({ label }) => label).join(", ")}
         </Badge>
       )}
+      <p
+        id={orderReasonId}
+        className="text-xs leading-relaxed text-muted-foreground wrap-anywhere"
+      >
+        {reactionsHydrated ? orderReason : "Восстанавливаем реакции…"}
+      </p>
       <Title
         as="h3"
         id={titleId}
@@ -287,13 +320,7 @@ export function NewsCard({ article }: NewsCardProps) {
           disabled={!reactionsHydrated || reactionsSaving}
           aria-pressed={reaction === "like"}
           aria-label={`Интересно: ${title}`}
-          onClick={() =>
-            void setReaction(
-              article.id,
-              reaction === "like" ? null : "like",
-              title,
-            )
-          }
+          onClick={(event) => handleReaction(event.currentTarget, "like")}
         >
           <ThumbsUp aria-hidden="true" /> Интересно
         </Button>
@@ -304,13 +331,7 @@ export function NewsCard({ article }: NewsCardProps) {
           disabled={!reactionsHydrated || reactionsSaving}
           aria-pressed={reaction === "dislike"}
           aria-label={`Не интересно: ${title}`}
-          onClick={() =>
-            void setReaction(
-              article.id,
-              reaction === "dislike" ? null : "dislike",
-              title,
-            )
-          }
+          onClick={(event) => handleReaction(event.currentTarget, "dislike")}
         >
           <ThumbsDown aria-hidden="true" /> Не интересно
         </Button>
