@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: daily-hub-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/news/categories
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: NODE_ENV
+        value: production
+      - key: INSHORTS_API_URL
+        value: https://inshortsapi.vercel.app/news
+      - key: MYMEMORY_API_URL
+        value: https://api.mymemory.translated.net/get
+      - key: ASTROWAY_API_URL
+        value: https://api.astroway.info/v1/public/horoscope/daily
+      - key: ASTROWAY_SOURCE_URL
+        value: https://api.astroway.info/
