@@ -123,7 +123,7 @@ export function ProfileForm(props: ProfileFormProps) {
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="flex min-w-0 flex-col gap-6"
+      className="flex min-w-0 flex-col gap-3"
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>Имя</Label>
@@ -168,7 +168,7 @@ export function ProfileForm(props: ProfileFormProps) {
           aria-describedby={
             errors.birthDate ? `${id}-birth-date-error` : undefined
           }
-          className="min-h-5"
+          className="min-h-11"
         />
         <p
           id={`${id}-birth-date-error`}
@@ -239,11 +239,11 @@ export function ProfileForm(props: ProfileFormProps) {
           onClick={() => {
             if (discardDraft()) props.onCancel();
           }}
-          className="min-h-5"
+          className="min-h-11"
         >
           Отмена
         </Button>
-        <Button type="submit" className="min-h-5">
+        <Button type="submit" className="min-h-11">
           {props.mode === "create" ? "Создать профиль" : "Сохранить изменения"}
         </Button>
       </div>

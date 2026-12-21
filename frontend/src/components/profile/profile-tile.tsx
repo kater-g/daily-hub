@@ -81,7 +81,7 @@ export function ProfileTile() {
         area="profile"
         title="Профиль"
         icon={UserRound}
-        contentClassName="flex flex-col justify-evenly"
+        contentClassName="flex flex-col justify-evenly gap-4"
       >
         {profile ? (
           <>
@@ -114,6 +114,7 @@ export function ProfileTile() {
           </>
         ) : (
           <EmptyState
+            className="gap-3 py-0 sm:gap-4 sm:py-4"
             icon={UserRound}
             title="Давайте познакомимся"
             description="Ваши данные и интересы."
