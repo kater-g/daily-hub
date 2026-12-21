@@ -39,7 +39,7 @@ export function Tile({
       tabIndex={tabIndex}
       role="region"
       aria-labelledby={titleId}
-      className={`dashboard-tile dashboard-tile--${area}`}
+      className={`dashboard-tile dashboard-tile--${area} gap-4`}
     >
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div className="flex shrink-0 items-center gap-3">

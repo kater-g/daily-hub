@@ -133,7 +133,11 @@ function HabitsList({
           <ul
             tabIndex={0}
             aria-label="Список привычек"
-            className="flex sm:max-h-45 min-w-0 flex-col gap-2 sm:overflow-y-auto sm:overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
+            className={cn(
+              "flex min-w-0 flex-col gap-2 rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring",
+              activeHabits.length > 3 &&
+                "sm:max-h-80 sm:overflow-y-auto sm:overscroll-contain",
+            )}
           >
             {activeHabits.map((habit, index) => (
               <li
@@ -224,7 +228,11 @@ function HabitsList({
             <ul
               tabIndex={0}
               aria-label="Список архивных привычек"
-              className="flex sm:max-h-45 min-w-0 flex-col gap-3 sm:overflow-y-auto sm:overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
+              className={cn(
+                "flex min-w-0 flex-col gap-3 rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring",
+                archivedHabits.length > 3 &&
+                  "sm:max-h-80 sm:overflow-y-auto sm:overscroll-contain",
+              )}
             >
               {archivedHabits.map((habit) => (
                 <li key={habit.id} className="flex min-w-0 shrink-0 flex-col gap-2">

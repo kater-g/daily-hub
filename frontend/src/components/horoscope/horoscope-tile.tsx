@@ -43,7 +43,7 @@ export function HoroscopeTile() {
       area="horoscope"
       title="Гороскоп"
       icon={Sun}
-      contentClassName="flex flex-col gap-5"
+      contentClassName="flex flex-col gap-4"
     >
       {dateLabel ? (
         <>

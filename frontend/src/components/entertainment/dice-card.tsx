@@ -75,7 +75,7 @@ export function DiceCard() {
           </div>
         ) : (
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Кубик ещё не брошен. Нажмите кнопку, чтобы получить число от 1 до 6.
+            Бросьте кубик, чтобы получить число от 1 до 6.
           </p>
         )}
         <Button
@@ -95,9 +95,8 @@ export function DiceCard() {
           id={rulesId}
           className="text-xs leading-relaxed text-muted-foreground"
         >
-          Повторные броски не ограничены, числа могут повторяться. Последний
-          результат остаётся при переключении вкладок и сбрасывается после
-          перезагрузки страницы.
+          Броски не ограничены; числа могут повторяться. Результат сохраняется
+          при смене вкладки и сбрасывается после перезагрузки страницы.
         </p>
         <p role="status" aria-atomic="true" className="sr-only">
           {!error &&

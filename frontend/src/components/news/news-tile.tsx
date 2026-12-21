@@ -122,7 +122,7 @@ export function NewsTile() {
       area="news"
       title="Новости"
       icon={Newspaper}
-      contentClassName="flex flex-col gap-4"
+      contentClassName="flex flex-col gap-3"
       headerActions={
         <>
           {badge && <Badge variant="secondary">{badge}</Badge>}
@@ -142,33 +142,35 @@ export function NewsTile() {
       <p role="status" aria-atomic="true" className="sr-only">
         {statusMessage}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">
-          {reactionsSaving ? "Сохраняем реакции…" : `Реакций: ${reactionCount}`}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={
-            !reactionsHydrated ||
-            reactionsSaving ||
-            (reactionCount === 0 && !reactionError && !reactionWarning)
-          }
-          onClick={() => void clearReactions()}
-        >
-          Сбросить реакции
-        </Button>
-      </div>
-      <p role="status" aria-atomic="true" className="sr-only">
-        {reactionsSaving ? "Сохраняем реакции…" : reactionAnnouncement}
-      </p>
-      {visibleArticles.length > 0 && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Сначала «интересно», затем без реакции и «не интересно». Сброс
-          возвращает исходный порядок, сохраняя интересы.
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            {reactionsSaving ? "Сохраняем реакции…" : `Реакций: ${reactionCount}`}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={
+              !reactionsHydrated ||
+              reactionsSaving ||
+              (reactionCount === 0 && !reactionError && !reactionWarning)
+            }
+            onClick={() => void clearReactions()}
+          >
+            Сбросить реакции
+          </Button>
+        </div>
+        <p role="status" aria-atomic="true" className="sr-only">
+          {reactionsSaving ? "Сохраняем реакции…" : reactionAnnouncement}
         </p>
-      )}
+        {visibleArticles.length > 0 && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Сначала «интересно», затем без реакции и «не интересно». Сброс
+            возвращает исходный порядок, сохраняя интересы.
+          </p>
+        )}
+      </div>
       {reactionWarning && (
         <p
           role="status"
@@ -203,7 +205,7 @@ export function NewsTile() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-relaxed text-muted-foreground">
             <p className="wrap-anywhere">
               Темы:{" "}
               {INTERESTS.filter(({ id }) => interestKey.split(",").includes(id))

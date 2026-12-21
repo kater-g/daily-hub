@@ -114,7 +114,7 @@ export function ProfileTile() {
           </>
         ) : (
           <EmptyState
-            className="gap-3 py-0 sm:gap-4 sm:py-4"
+            className="py-0"
             icon={UserRound}
             title="Давайте познакомимся"
             description="Ваши данные и интересы."
