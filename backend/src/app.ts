@@ -9,6 +9,7 @@ export async function createApp() {
     bodyParser: false,
   });
   app.setGlobalPrefix("api/v1");
+  app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use(requestHeaders);
   app.useBodyParser("json", { limit: "16kb" });
   app.useGlobalFilters(new ApiErrorFilter());

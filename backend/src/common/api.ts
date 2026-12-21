@@ -79,6 +79,8 @@ export function requestHeaders(
   request.requestId = randomUUID();
   response.setHeader("X-Request-Id", request.requestId);
   response.setHeader("Cache-Control", "no-store");
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("X-Frame-Options", "DENY");
   next();
 }
 
