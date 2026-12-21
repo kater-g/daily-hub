@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import { env } from "../config/env.js";
+import { RequestBudget } from "../common/request-budget.js";
 import {
   ApiError,
   fetchJson,
@@ -69,6 +70,7 @@ type CategoryResult = {
 );
 
 const MAX_NEWS_RESPONSE_BYTES = 2 * 1024 * 1024;
+const FRESH_TTL_MS = 15_000;
 
 function httpUrl(value: unknown): URL | null {
   if (typeof value !== "string") return null;
@@ -152,8 +154,13 @@ export class NewsService {
   // Ключи ограничены каталогом: максимум девять успешных снимков.
   private readonly snapshots = new Map<string, Snapshot>();
   private readonly inFlight = new Map<string, Promise<CategoryOutcome>>();
+  private readonly budget = new RequestBudget(60);
 
   private loadCategory(category: string): Promise<CategoryOutcome> {
+    const snapshot = this.snapshots.get(category);
+    if (snapshot && Date.parse(snapshot.fetchedAt) + FRESH_TTL_MS > Date.now()) {
+      return Promise.resolve({ category, attemptedAt: new Date().toISOString(), status: "fresh", snapshot, issue: null });
+    }
     const pending = this.inFlight.get(category);
     if (pending) return pending;
 
@@ -167,6 +174,7 @@ export class NewsService {
   private async fetchCategory(category: string): Promise<CategoryOutcome> {
     const attemptedAt = new Date().toISOString();
     try {
+      this.budget.take();
       const url = new URL(env.inshortsApiUrl);
       url.searchParams.set("category", category);
       const articles = normalizeArticles(

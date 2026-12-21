@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import { env } from "../config/env.js";
+import { RequestBudget } from "../common/request-budget.js";
 import {
   ApiError,
   fetchJson,
@@ -51,6 +52,9 @@ type TranslationResult = {
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 1000;
 const MAX_ACTIVE_TRANSLATIONS = 2;
+// MyMemory возвращает также matches; оставляем запас к короткому переводу.
+const MAX_TRANSLATION_RESPONSE_BYTES = 256 * 1024;
+const MAX_TRANSLATED_TEXT_BYTES = 50_000;
 // Интервал повторной проверки приложения, а не срок восстановления квоты поставщика.
 const UNKNOWN_LIMIT_RECHECK_MS = 60_000;
 type ProviderPause = { until: number; retryAfterKnown: boolean; quotaExceeded: boolean };
@@ -61,6 +65,7 @@ export class TranslationsService {
   private readonly inFlight = new Map<string, Promise<TranslationResult>>();
   private activeTranslations = 0;
   private providerPause: ProviderPause | null = null;
+  private readonly budget = new RequestBudget(120);
 
   private pauseError(pause: ProviderPause): ApiError {
     return new ApiError(
@@ -154,11 +159,12 @@ export class TranslationsService {
           continue;
         }
         this.ensureProviderAvailable();
+        this.budget.take();
         const url = new URL(env.mymemoryApiUrl);
         url.searchParams.set("q", chunk.trim());
         url.searchParams.set("langpair", "en|ru");
         if (env.mymemoryEmail) url.searchParams.set("de", env.mymemoryEmail);
-        const response = object(await fetchJson(url, 20_000, signal));
+        const response = object(await fetchJson(url, 20_000, signal, MAX_TRANSLATION_RESPONSE_BYTES));
         if (!response) throw new SourceError("UPSTREAM_INVALID_RESPONSE");
         if (
           response.quotaFinished === true ||
@@ -181,6 +187,9 @@ export class TranslationsService {
             translatedText +
             (chunk.match(/\s*$/u)?.[0] ?? ""),
         );
+        // Совокупный результат тоже ограничен: части могут быть допустимы по отдельности.
+        if (Buffer.byteLength(translated.join(""), "utf8") > MAX_TRANSLATED_TEXT_BYTES)
+          throw new SourceError("UPSTREAM_INVALID_RESPONSE");
       }
     } catch (error) {
       if (!(error instanceof SourceError)) throw error;

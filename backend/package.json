@@ -10,7 +10,8 @@
     "dev": "tsc-watch --onSuccess \"node dist/main.js\"",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "check:api": "npm run build && node scripts/check-api.mjs"
+    "check:api": "npm run build && node scripts/check-api.mjs",
+    "check:security": "npm run build && node scripts/check-security.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
