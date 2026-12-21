@@ -60,7 +60,6 @@ export function NewsTile() {
     state.requestedCategories.join(","),
   );
   const status = useNewsStore((state) => state.status);
-  const error = useNewsStore((state) => state.error);
   const storageReadError = useNewsStore((state) => state.storageReadError);
   const storageWriteError = useNewsStore((state) => state.storageWriteError);
   const loadNews = useNewsStore((state) => state.loadNews);
@@ -220,7 +219,7 @@ export function NewsTile() {
               Изменить интересы
             </a>
           </div>
-          {visibleResults.some(
+          {!unavailable && visibleResults.some(
             (result) => result.notice || result.status === "unavailable",
           ) && (
             <ul
@@ -228,7 +227,11 @@ export function NewsTile() {
               className="flex flex-col gap-2 rounded-lg bg-secondary p-3 text-xs leading-relaxed"
             >
               {visibleResults.map((result) => {
-                const message = result.notice ?? result.issue?.message;
+                const message =
+                  result.notice ??
+                  (result.status === "unavailable"
+                    ? "Источник временно недоступен. Попробуйте обновить позже."
+                    : null);
                 if (!message) return null;
                 return (
                   <li key={result.category} className="wrap-anywhere">
@@ -278,7 +281,7 @@ export function NewsTile() {
               </div>
             ) : unavailable ? (
               <ErrorState
-                message={error ?? "Не удалось загрузить новости."}
+                message="Не удалось загрузить новости. Попробуйте ещё раз позже."
                 onRetry={refresh}
               />
             ) : (
