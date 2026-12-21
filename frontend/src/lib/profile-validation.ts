@@ -1,4 +1,5 @@
 import { validateBirthDate } from "./date";
+import { hasControlCharacters, hasVisibleText } from "./text-validation";
 import { isInterestId } from "./interests";
 import type { InterestId } from "./interests";
 
@@ -33,10 +34,13 @@ export function validateProfile(
     return { success: false, errors: { profile: "Проверьте данные профиля." } };
   }
   const errors: ProfileErrors = {};
-  const name =
-    "name" in input && typeof input.name === "string" ? input.name.trim() : "";
+  const rawName =
+    "name" in input && typeof input.name === "string" ? input.name : "";
+  const name = rawName.trim();
   const nameLength = Array.from(name).length;
-  if (!name) errors.name = "Укажите имя.";
+  if (!hasVisibleText(name)) errors.name = "Укажите видимое имя.";
+  else if (hasControlCharacters(rawName))
+    errors.name = "Имя не должно содержать управляющие символы.";
   else if (nameLength < PROFILE_NAME_MIN_LENGTH)
     errors.name = `Имя должно содержать минимум ${PROFILE_NAME_MIN_LENGTH} символа.`;
   else if (nameLength > PROFILE_NAME_MAX_LENGTH)
@@ -53,6 +57,7 @@ export function validateProfile(
   else if (!allowEmptyInterests && interests.length === 0)
     errors.interests = "Выберите хотя бы один интерес.";
   if (
+    errors.name ||
     nameLength < PROFILE_NAME_MIN_LENGTH ||
     nameLength > PROFILE_NAME_MAX_LENGTH ||
     typeof birthDate !== "string" ||
