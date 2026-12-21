@@ -52,7 +52,7 @@ export function Tile({
           </div>
         )}
       </CardHeader>
-      <CardContent className={cn("min-w-0 flex-1", contentClassName)}>
+      <CardContent className={cn("min-w-0", contentClassName)}>
         {children}
       </CardContent>
     </Card>
