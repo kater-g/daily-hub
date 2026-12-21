@@ -133,16 +133,16 @@ function HabitsList({
           <ul
             tabIndex={0}
             aria-label="Список привычек"
-            className="flex max-h-45 min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex sm:max-h-45 min-w-0 flex-col gap-2 sm:overflow-y-auto sm:overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
           >
             {activeHabits.map((habit, index) => (
               <li
                 key={habit.id}
-                className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border p-3 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-accent"
+                className="flex min-w-0 shrink-0 items-center gap-1 rounded-lg border p-2 sm:gap-2 sm:p-3 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-accent"
               >
                 <Label
                   htmlFor={`${id}-${habit.id}`}
-                  className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3"
+                  className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 sm:gap-3"
                 >
                   <Checkbox
                     id={`${id}-${habit.id}`}
@@ -224,7 +224,7 @@ function HabitsList({
             <ul
               tabIndex={0}
               aria-label="Список архивных привычек"
-              className="flex max-h-45 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex sm:max-h-45 min-w-0 flex-col gap-3 sm:overflow-y-auto sm:overscroll-contain rounded-md p-1 scrollbar-gutter-stable focus-visible:outline-2 focus-visible:outline-ring"
             >
               {archivedHabits.map((habit) => (
                 <li key={habit.id} className="flex min-w-0 shrink-0 flex-col gap-2">
@@ -277,7 +277,7 @@ export function HabitsTile() {
       area="habits"
       title="Привычки"
       icon={CheckCheck}
-      contentClassName="flex flex-col gap-4"
+      contentClassName="flex flex-col gap-4 px-4 sm:px-6"
     >
       {dateLabel ? (
         <>
@@ -290,9 +290,8 @@ export function HabitsTile() {
             </span>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Список привычек общий для всех дней. Отметки относятся к выбранной
-            дате. Архивация сохраняет историю, счётчик учитывает активные
-            привычки.
+            Привычки общие, отметки — за выбранный день. Архив сохраняет историю;
+            счётчик учитывает активные привычки.
           </p>
           <HabitsList
             date={selectedDate}
