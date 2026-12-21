@@ -18,8 +18,8 @@ export function DashBoardPage() {
       </div>
       <DashBoardGrid>
         <ProfileTile />
-        <HabitsTile />
         <CalendarTile />
+        <HabitsTile />
         <HoroscopeTile />
         <NewsTile />
         <EntertainmentTile />

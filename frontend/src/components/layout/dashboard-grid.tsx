@@ -1,5 +1,13 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
+import { useDashboardLayout } from "@/hooks/use-dashboard-layout";
 
 export function DashBoardGrid({ children }: { children: ReactNode }) {
-  return <div className="dashboard-grid">{children}</div>;
+  const gridRef = useDashboardLayout();
+  return (
+    <div ref={gridRef} className="dashboard-grid">
+      {Children.map(children, (tile) => (
+        <div className="dashboard-slot">{tile}</div>
+      ))}
+    </div>
+  );
 }

@@ -6,45 +6,45 @@
 }
 
 .dashboard-grid {
+  --dashboard-columns: 3;
+  --dashboard-gap: 24px;
+  --dashboard-row-size: 1px;
   display: grid;
   align-items: start;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-areas:
-    "profile habits calendar"
-    "horoscope news entertainment";
-  gap: 24px;
+  grid-template-columns: repeat(var(--dashboard-columns), minmax(0, 1fr));
+  gap: var(--dashboard-gap);
 }
 
-.dashboard-tile {
+.dashboard-tile,
+.dashboard-slot {
   min-width: 0;
 }
 
-.dashboard-tile--profile {
-  grid-area: profile;
-}
-.dashboard-tile--habits {
-  grid-area: habits;
-}
-.dashboard-tile--calendar {
-  grid-area: calendar;
-}
-.dashboard-tile--horoscope {
-  grid-area: horoscope;
-}
-.dashboard-tile--news {
-  grid-area: news;
-}
-.dashboard-tile--entertainment {
-  grid-area: entertainment;
+/* Размер области Grid не задаёт высоту вложенной карточки. */
+.dashboard-slot {
+  display: flow-root;
 }
 
-@media (max-width: 1023px) {
+@media (min-width: 640px) {
+  .dashboard-grid[data-measured] {
+    grid-auto-rows: var(--dashboard-row-size);
+    row-gap: 0;
+  }
+
+  .dashboard-grid[data-measured] > .dashboard-slot {
+    grid-column: var(--tile-column);
+    grid-row: var(--tile-row);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
   .dashboard-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "profile habits"
-      "calendar horoscope"
-      "news entertainment";
+    --dashboard-columns: 2;
+  }
+
+  .dashboard-slot:first-child,
+  .dashboard-slot:last-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -54,14 +54,8 @@
   }
 
   .dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "profile"
-      "habits"
-      "calendar"
-      "horoscope"
-      "news"
-      "entertainment";
-    gap: 16px;
+    --dashboard-columns: 1;
+    --dashboard-gap: 16px;
   }
+
 }
